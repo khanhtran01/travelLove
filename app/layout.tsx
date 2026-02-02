@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import { ThemeProvider } from "next-themes";
+import NextTopLoader from "nextjs-toploader";
 import "./globals.css";
 
 const defaultUrl = process.env.VERCEL_URL
@@ -9,8 +10,8 @@ const defaultUrl = process.env.VERCEL_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
-  title: "Next.js and Supabase Starter Kit",
-  description: "The fastest way to build apps with Next.js and Supabase",
+  title: "TravelMemories - Quản lý chuyến đi",
+  description: "Ứng dụng quản lý chuyến đi, lưu trữ kỷ niệm và theo dõi chi tiêu",
 };
 
 const geistSans = Geist({
@@ -25,8 +26,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="vi" suppressHydrationWarning>
       <body className={`${geistSans.className} antialiased`}>
+        <NextTopLoader
+          color="hsl(217, 91%, 60%)"
+          height={3}
+          showSpinner={false}
+          easing="ease"
+          speed={200}
+          shadow="0 0 10px hsl(217, 91%, 60%),0 0 5px hsl(217, 91%, 60%)"
+        />
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
