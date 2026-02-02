@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Textarea } from "@/components/ui/textarea"
 import DateInput from "@/components/ui/date-input"
 import { Loader2 } from "lucide-react"
 
@@ -39,13 +38,13 @@ export default function TripForm() {
     handleSubmit,
     formState: { errors },
   } = useForm<TripFormValues>({
-    resolver: zodResolver(tripSchema),
+    resolver: zodResolver(tripSchema) as any,
     defaultValues: {
       budget: 0,
     }
   })
 
-  const onSubmit = async (data: TripFormValues) => {
+  const onSubmit : any = async (data: TripFormValues) => {
     setIsLoading(true)
     setError(null)
 

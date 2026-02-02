@@ -36,7 +36,7 @@ export default function FadeIn({
         <motion.div
             initial="hidden"
             animate="visible"
-            variants={variants}
+            variants={variants as any}
             className={className}
         >
             {children}

@@ -52,7 +52,7 @@ export default function ItineraryForm({ tripId, dayNumber = 1, editItem, onSucce
     formState: { errors },
     reset,
   } = useForm<ItemFormValues>({
-    resolver: zodResolver(itemSchema),
+    resolver: zodResolver(itemSchema) as any,
     defaultValues: editItem ? {
       location_name: editItem.location_name,
       day_number: editItem.day_number,

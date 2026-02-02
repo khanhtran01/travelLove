@@ -37,7 +37,7 @@ export default function ExpenseForm({ tripId, onSuccess }: ExpenseFormProps) {
     handleSubmit,
     formState: { errors },
   } = useForm<ExpenseFormValues>({
-    resolver: zodResolver(expenseSchema),
+    resolver: zodResolver(expenseSchema) as any,
     defaultValues: {
       category: 'food',
       amount: 0,

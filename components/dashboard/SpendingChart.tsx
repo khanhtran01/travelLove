@@ -32,7 +32,7 @@ export default function SpendingChart({ data }: { data: any[] }) {
                             tickFormatter={(value) => `${value / 1000000}M`}
                         />
                         <Tooltip 
-                            formatter={(value: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value)}
+                            formatter={(value: any) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value)}
                             cursor={{ fill: "transparent" }}
                         />
                         <Bar dataKey="amount" fill="currentColor" radius={[4, 4, 0, 0]} className="fill-primary" />

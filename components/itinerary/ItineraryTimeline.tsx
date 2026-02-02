@@ -51,7 +51,7 @@ export default function ItineraryTimeline({
     }
   }
 
-  const handleEdit = (item: ItineraryItem) => {
+  const handleEdit : any = (item: ItineraryItem) => {
     setEditItem(item)
     setIsModalOpen(true)
   }
