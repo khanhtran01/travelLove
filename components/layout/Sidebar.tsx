@@ -11,6 +11,7 @@ import {
   CreditCard,
   Settings,
   PlusCircle,
+  Coins,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { motion, AnimatePresence } from "framer-motion"
@@ -40,6 +41,11 @@ const sidebarItems = [
     title: "Cài đặt",
     href: "/settings",
     icon: Settings,
+  },
+  {
+    title: "Giá vàng",
+    href: "/gold",
+    icon: Coins,
   },
 ]
 

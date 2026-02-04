@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { format } from "date-fns"
 import { vi } from "date-fns/locale"
 import { cn } from "@/lib/utils"
+import { TripEditDialog } from "./TripEditDialog"
 
 interface Trip {
   id: string
@@ -18,6 +19,8 @@ interface Trip {
   end_date: string
   cover_image_url: string | null
   status: "planning" | "ongoing" | "completed"
+  description?: string
+  total_budget?: number
 }
 
 export default function TripHeader({ trip }: { trip: Trip }) {
@@ -92,10 +95,15 @@ export default function TripHeader({ trip }: { trip: Trip }) {
                         <Share className="mr-2 h-4 w-4" />
                         Chia sẻ
                     </Button>
-                    <Button variant="outline" size="sm">
-                        <Settings className="mr-2 h-4 w-4" />
-                        Cài đặt
-                    </Button>
+                    <TripEditDialog 
+                        trip={trip} 
+                        trigger={
+                            <Button variant="outline" size="sm">
+                                <Settings className="mr-2 h-4 w-4" />
+                                Cài đặt
+                            </Button>
+                        } 
+                    />
                 </div>
             </div>
 

@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server"
 import MediaGallery from "@/components/media/MediaGallery"
 import MediaUploader from "@/components/media/MediaUploader"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import Link from "next/link"
 
 export default async function MediaPage({
   params,
@@ -36,8 +38,13 @@ export default async function MediaPage({
             {/* Gallery Section */}
             <div className="md:col-span-2">
                  <Card>
-                    <CardHeader>
+                    <CardHeader className="flex flex-row items-center justify-between">
                         <CardTitle>Thư viện</CardTitle>
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href={`/trips/${id}/media/gallery`}>
+                                Xem 3D
+                            </Link>
+                        </Button>
                     </CardHeader>
                     <CardContent>
                         <MediaGallery media={media || []} />
