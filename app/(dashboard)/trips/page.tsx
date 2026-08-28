@@ -1,5 +1,8 @@
-
-import { createClient } from "@/lib/supabase/server"
+import { getCurrentUser } from "@/lib/auth/session"
+import { redirect } from "next/navigation"
+import { db } from "@/lib/db"
+import { trips } from "@/lib/db/schema"
+import { eq, desc } from "drizzle-orm"
 import TripCard from "@/components/trip/TripCard"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
@@ -12,11 +15,16 @@ export const metadata: Metadata = {
 }
 
 export default async function TripsPage() {
-  const supabase = await createClient()
-  const { data: trips } = await supabase
-    .from("trips")
-    .select("*")
-    .order("start_date", { ascending: false })
+  const user = await getCurrentUser()
+  if (!user) {
+    redirect("/login")
+  }
+
+  const userTrips = await db
+    .select()
+    .from(trips)
+    .where(eq(trips.user_id, user.id))
+    .orderBy(desc(trips.start_date))
 
   return (
     <div className="space-y-6">
@@ -30,8 +38,8 @@ export default async function TripsPage() {
         </Button>
       </div>
 
-      {!trips || trips.length === 0 ? (
-        <div className="flex min-h-[400px] flex-col items-center justify-center rounded-lg border border-dashed p-8 text-center animate-in fade-in-50">
+      {!userTrips || userTrips.length === 0 ? (
+        <div className="flex min-h-[400px] flex-col items-center justify-center rounded-lg border border-dashed p-8 text-center animate-in fade-in-50 bg-card">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
             <Plus className="h-6 w-6 text-primary" />
           </div>
@@ -45,8 +53,14 @@ export default async function TripsPage() {
         </div>
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {trips.map((trip: any) => (
-            <TripCard key={trip.id} trip={trip} />
+          {userTrips.map((trip) => (
+            <TripCard
+              key={trip.id}
+              trip={{
+                ...trip,
+                total_budget: Number(trip.total_budget || 0),
+              }}
+            />
           ))}
         </div>
       )}

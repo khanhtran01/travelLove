@@ -1,63 +1,56 @@
-
-import { createClient } from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server"
+import { getCurrentUser } from "@/lib/auth/session"
+import { db } from "@/lib/db"
+import { trips } from "@/lib/db/schema"
+import { eq, desc } from "drizzle-orm"
 
 export async function GET(request: NextRequest) {
-  const supabase = await createClient()
-  
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
+  const user = await getCurrentUser()
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
-  const { data, error } = await supabase
-    .from("trips")
-    .select("*")
-    .order("start_date", { ascending: true })
+  try {
+    const userTrips = await db
+      .select()
+      .from(trips)
+      .where(eq(trips.user_id, user.id))
+      .orderBy(desc(trips.start_date))
 
-  if (error) {
+    return NextResponse.json(userTrips)
+  } catch (error: any) {
+    console.error("GET /api/trips error:", error)
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
-
-  return NextResponse.json(data)
 }
 
 export async function POST(request: NextRequest) {
-  const supabase = await createClient()
-  
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
+  const user = await getCurrentUser()
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
   try {
     const json = await request.json()
-    
-    // Add user_id to the payload
-    const payload = {
-      ...json,
-      user_id: user.id,
-      status: "planning" // default status
-    }
 
-    const { data, error } = await supabase
-      .from("trips")
-      .insert(payload)
-      .select()
-      .single()
+    const [newTrip] = await db
+      .insert(trips)
+      .values({
+        user_id: user.id,
+        title: json.title,
+        destination: json.destination,
+        start_date: json.start_date,
+        end_date: json.end_date,
+        description: json.description || null,
+        total_budget: json.total_budget?.toString() || "0",
+        cover_image_url: json.cover_image_url || null,
+        status: json.status || "planning",
+      })
+      .returning()
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
-    }
-
-    return NextResponse.json(data)
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return NextResponse.json(newTrip)
+  } catch (error: any) {
+    console.error("POST /api/trips error:", error)
+    return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }

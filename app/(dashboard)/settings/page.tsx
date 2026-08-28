@@ -1,16 +1,13 @@
-import { createClient } from "@/lib/supabase/server"
+import { getCurrentUser } from "@/lib/auth/session"
 import { redirect } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { User, Bell, Lock, Palette } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import Link from "next/link"
+import ChangePasswordForm from "@/components/profile/ChangePasswordForm"
 
 export default async function SettingsPage() {
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
+  const user = await getCurrentUser()
   if (!user) {
     redirect("/login")
   }
@@ -24,11 +21,11 @@ export default async function SettingsPage() {
         </p>
       </div>
 
-      <div className="grid gap-6">
+      <div className="grid gap-6 max-w-3xl">
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <User className="h-5 w-5" />
+              <User className="h-5 w-5 text-primary" />
               <CardTitle>Thông tin tài khoản</CardTitle>
             </div>
             <CardDescription>
@@ -43,11 +40,11 @@ export default async function SettingsPage() {
             <div>
               <label className="text-sm font-medium">Tên hiển thị</label>
               <p className="text-sm text-muted-foreground">
-                {user.user_metadata?.full_name || 'Chưa cập nhật'}
+                {user.full_name || "Chưa cập nhật"}
               </p>
             </div>
             <Button variant="outline" asChild>
-              <a href="/profile">Chỉnh sửa hồ sơ</a>
+              <Link href="/profile">Chỉnh sửa hồ sơ</Link>
             </Button>
           </CardContent>
         </Card>
@@ -55,85 +52,37 @@ export default async function SettingsPage() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Lock className="h-5 w-5" />
-              <CardTitle>Bảo mật</CardTitle>
+              <Lock className="h-5 w-5 text-primary" />
+              <CardTitle>Bảo mật & Mật khẩu</CardTitle>
             </div>
             <CardDescription>
-              Quản lý mật khẩu và bảo mật tài khoản
+              Quản lý mật khẩu đăng nhập vào ứng dụng
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div>
-              <label className="text-sm font-medium">Mật khẩu</label>
-              <p className="text-sm text-muted-foreground">••••••••</p>
-            </div>
-            <Button variant="outline" disabled>
-              Đổi mật khẩu (Sắp có)
-            </Button>
+            <ChangePasswordForm />
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Bell className="h-5 w-5" />
-              <CardTitle>Thông báo</CardTitle>
-            </div>
-            <CardDescription>
-              Cấu hình thông báo và nhắc nhở
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">Thông báo email</p>
-                <p className="text-sm text-muted-foreground">
-                  Nhận email về chuyến đi sắp tới
-                </p>
-              </div>
-              <Button variant="outline" size="sm" disabled>
-                Bật (Sắp có)
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Palette className="h-5 w-5" />
+              <Palette className="h-5 w-5 text-primary" />
               <CardTitle>Giao diện</CardTitle>
             </div>
             <CardDescription>
-              Tùy chỉnh giao diện ứng dụng
+              Tùy chỉnh giao diện hiển thị
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">Chế độ tối</p>
+                <p className="text-sm font-medium">Chế độ giao diện</p>
                 <p className="text-sm text-muted-foreground">
-                  Tự động theo hệ thống
+                  Giao diện sáng / tối tự động thích ứng với hệ thống
                 </p>
               </div>
-              <Button variant="outline" size="sm" disabled>
-                Tùy chỉnh (Sắp có)
-              </Button>
             </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-destructive">
-          <CardHeader>
-            <CardTitle className="text-destructive">Vùng nguy hiểm</CardTitle>
-            <CardDescription>
-              Các hành động không thể hoàn tác
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button variant="destructive" disabled>
-              Xóa tài khoản (Sắp có)
-            </Button>
           </CardContent>
         </Card>
       </div>

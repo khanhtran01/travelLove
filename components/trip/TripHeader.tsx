@@ -19,7 +19,7 @@ interface Trip {
   end_date: string
   cover_image_url: string | null
   status: "planning" | "ongoing" | "completed"
-  description?: string
+  description?: string | null
   total_budget?: number
 }
 

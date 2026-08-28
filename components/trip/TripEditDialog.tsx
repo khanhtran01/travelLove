@@ -19,19 +19,27 @@ import {
 } from "@/components/ui/dialog"
 import DateInput from "@/components/ui/date-input"
 import { Loader2, Upload, X, Trash2 } from "lucide-react"
+import { uploadMedia } from "@/app/actions/upload"
 
-// Define the trip schema (reused mostly from TripForm but could be separated)
-const tripEditSchema = z.object({
-  title: z.string().min(1, "Vui lòng nhập tên chuyến đi"),
-  destination: z.string().min(1, "Vui lòng nhập địa điểm"),
-  start_date: z.string().refine((date) => new Date(date).toString() !== 'Invalid Date', { message: "Ngày không hợp lệ" }),
-  end_date: z.string().refine((date) => new Date(date).toString() !== 'Invalid Date', { message: "Ngày không hợp lệ" }),
-  description: z.string().optional(),
-  budget: z.coerce.number().min(0, "Ngân sách không được âm"),
-}).refine((data) => new Date(data.start_date) <= new Date(data.end_date), {
-  message: "Ngày kết thúc phải sau ngày bắt đầu",
-  path: ["end_date"],
-})
+const tripEditSchema = z
+  .object({
+    title: z.string().min(1, "Vui lòng nhập tên chuyến đi"),
+    destination: z.string().min(1, "Vui lòng nhập địa điểm"),
+    start_date: z.string().min(1, "Vui lòng chọn ngày bắt đầu"),
+    end_date: z.string().min(1, "Vui lòng chọn ngày kết thúc"),
+    description: z.string().optional(),
+    budget: z.coerce.number().min(0, "Ngân sách không được âm"),
+  })
+  .refine(
+    (data) => {
+      if (!data.start_date || !data.end_date) return true
+      return new Date(data.start_date) <= new Date(data.end_date)
+    },
+    {
+      message: "Ngày kết thúc phải sau hoặc cùng ngày bắt đầu",
+      path: ["end_date"],
+    }
+  )
 
 type TripEditFormValues = z.infer<typeof tripEditSchema>
 
@@ -43,7 +51,7 @@ interface Trip {
   end_date: string
   cover_image_url: string | null
   status: "planning" | "ongoing" | "completed"
-  description?: string
+  description?: string | null
   total_budget?: number
 }
 
@@ -105,12 +113,10 @@ export function TripEditDialog({ trip, trigger }: TripEditDialogProps) {
           formData.append("file", fileToUpload)
           formData.append("tripId", trip.id)
 
-          // Importing action dynamically to avoid issues
-          const { uploadMedia } = await import("@/app/actions/upload")
           const result = await uploadMedia(formData)
           
           if (result.error) {
-             throw new Error("Failed to upload cover image: " + result.error)
+             throw new Error("Không thể tải ảnh bìa: " + result.error)
           }
            
           // If successful, use the new URL

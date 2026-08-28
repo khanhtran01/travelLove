@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState } from "react"
@@ -9,6 +8,7 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import DateInput from "@/components/ui/date-input"
 import { Loader2 } from "lucide-react"
 
 const expenseSchema = z.object({
@@ -16,18 +16,29 @@ const expenseSchema = z.object({
   amount: z.coerce.number().min(1, "Số tiền phải lớn hơn 0"),
   currency: z.string().default('VND'),
   description: z.string().optional(),
-  date: z.string().refine((date) => new Date(date).toString() !== 'Invalid Date', { message: "Ngày không hợp lệ" }),
+  date: z.string().min(1, "Vui lòng chọn ngày"),
   paid_by: z.string().optional(),
 })
 
 type ExpenseFormValues = z.infer<typeof expenseSchema>
 
+export interface ExpenseItem {
+  id: string
+  category: string
+  amount: number
+  currency: string
+  description: string | null
+  date: string
+  paid_by: string | null
+}
+
 interface ExpenseFormProps {
   tripId: string
+  editExpense?: ExpenseItem | null
   onSuccess: () => void
 }
 
-export default function ExpenseForm({ tripId, onSuccess }: ExpenseFormProps) {
+export default function ExpenseForm({ tripId, editExpense, onSuccess }: ExpenseFormProps) {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
@@ -36,14 +47,23 @@ export default function ExpenseForm({ tripId, onSuccess }: ExpenseFormProps) {
     register,
     handleSubmit,
     formState: { errors },
+    reset,
   } = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema) as any,
-    defaultValues: {
+    defaultValues: editExpense ? {
+      category: editExpense.category as any,
+      amount: editExpense.amount,
+      currency: editExpense.currency || 'VND',
+      date: editExpense.date,
+      description: editExpense.description || '',
+      paid_by: editExpense.paid_by || 'Cùng trả'
+    } : {
       category: 'food',
       amount: 0,
       currency: 'VND',
       date: new Date().toISOString().split('T')[0],
-      paid_by: 'Cùng trả'
+      paid_by: 'Cùng trả',
+      description: '',
     }
   })
 
@@ -52,19 +72,38 @@ export default function ExpenseForm({ tripId, onSuccess }: ExpenseFormProps) {
     setError(null)
 
     try {
-      const response = await fetch(`/api/trips/${tripId}/expenses`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(data),
-      })
+      if (editExpense) {
+        // Update existing expense
+        const response = await fetch(`/api/expenses/${editExpense.id}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(data),
+        })
 
-      if (!response.ok) {
-        throw new Error("Không thể thêm chi tiêu")
+        if (!response.ok) {
+          const res = await response.json()
+          throw new Error(res.error || "Không thể cập nhật chi tiêu")
+        }
+      } else {
+        // Create new expense
+        const response = await fetch(`/api/trips/${tripId}/expenses`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(data),
+        })
+
+        if (!response.ok) {
+          const res = await response.json()
+          throw new Error(res.error || "Không thể thêm chi tiêu")
+        }
       }
 
       router.refresh()
+      reset()
       onSuccess()
     } catch (err: any) {
       setError(err.message)
@@ -89,14 +128,14 @@ export default function ExpenseForm({ tripId, onSuccess }: ExpenseFormProps) {
             <option value="shopping">🛍️ Mua sắm</option>
             <option value="other">📦 Khác</option>
         </select>
-        {errors.category && <p className="text-sm text-red-500">{errors.category.message}</p>}
+        {errors.category && <p className="text-sm text-destructive">{errors.category.message}</p>}
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
             <Label htmlFor="amount">Số tiền</Label>
-            <Input id="amount" type="number" {...register("amount")} />
-            {errors.amount && <p className="text-sm text-red-500">{errors.amount.message}</p>}
+            <Input id="amount" type="number" min={1} {...register("amount")} />
+            {errors.amount && <p className="text-sm text-destructive">{errors.amount.message}</p>}
         </div>
         <div className="space-y-2">
             <Label htmlFor="currency">Tiền tệ</Label>
@@ -106,8 +145,8 @@ export default function ExpenseForm({ tripId, onSuccess }: ExpenseFormProps) {
 
        <div className="space-y-2">
             <Label htmlFor="date">Ngày</Label>
-            <Input id="date" type="date" {...register("date")} />
-            {errors.date && <p className="text-sm text-red-500">{errors.date.message}</p>}
+            <DateInput id="date" {...register("date")} />
+            {errors.date && <p className="text-sm text-destructive">{errors.date.message}</p>}
         </div>
 
       <div className="space-y-2">
@@ -118,26 +157,30 @@ export default function ExpenseForm({ tripId, onSuccess }: ExpenseFormProps) {
       <div className="space-y-2">
         <Label>Người trả</Label>
         <div className="flex gap-4">
-             <label className="flex items-center space-x-2">
+             <label className="flex items-center space-x-2 cursor-pointer">
                 <input type="radio" value="Anh" {...register("paid_by")} className="accent-primary" />
                 <span>Anh</span>
              </label>
-             <label className="flex items-center space-x-2">
+             <label className="flex items-center space-x-2 cursor-pointer">
                 <input type="radio" value="Em" {...register("paid_by")} className="accent-primary" />
                 <span>Em</span>
              </label>
-             <label className="flex items-center space-x-2">
+             <label className="flex items-center space-x-2 cursor-pointer">
                 <input type="radio" value="Cùng trả" {...register("paid_by")} className="accent-primary" />
                 <span>Cùng trả</span>
              </label>
         </div>
       </div>
 
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && (
+        <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md">
+          <p className="text-sm text-destructive font-medium">{error}</p>
+        </div>
+      )}
       
       <Button type="submit" className="w-full" disabled={isLoading}>
         {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-        Lưu Chi Tiêu
+        {editExpense ? "Cập Nhật Chi Tiêu" : "Lưu Chi Tiêu"}
       </Button>
     </form>
   )

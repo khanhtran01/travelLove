@@ -1,29 +1,21 @@
+import { getCurrentUser } from "@/lib/auth/session"
+import { redirect } from "next/navigation"
+import DashboardShell from "@/components/layout/DashboardShell"
 
-"use client"
-
-import { useState } from "react"
-import Navbar from "@/components/layout/Navbar"
-import Sidebar from "@/components/layout/Sidebar"
-import AuthGuard from "@/components/auth/AuthGuard"
-
-export default function DashboardLayout({
+export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const user = await getCurrentUser()
+
+  if (!user) {
+    redirect("/login")
+  }
 
   return (
-    <AuthGuard>
-      <div className="flex min-h-screen flex-col md:flex-row">
-        <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
-        <div className="flex flex-1 flex-col transition-all duration-300 ease-in-out">
-            <Navbar toggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
-            <main className="flex-1 p-6 overflow-y-auto">
-                {children}
-            </main>
-        </div>
-      </div>
-    </AuthGuard>
+    <DashboardShell user={user}>
+      {children}
+    </DashboardShell>
   )
 }

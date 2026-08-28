@@ -20,7 +20,6 @@ import {
 import { motion } from "framer-motion"
 import Image from "next/image"
 import { useEffect, useState } from "react"
-import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 
 
@@ -58,10 +57,17 @@ export default function LandingPage() {
 
   useEffect(() => {
     const checkAuth = async () => {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      setUser(user)
-      setIsLoading(false)
+      try {
+        const res = await fetch("/api/auth/me")
+        if (res.ok) {
+          const data = await res.json()
+          setUser(data.user)
+        }
+      } catch (e) {
+        setUser(null)
+      } finally {
+        setIsLoading(false)
+      }
     }
     
     checkAuth()

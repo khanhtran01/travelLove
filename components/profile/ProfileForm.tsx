@@ -1,30 +1,27 @@
-
 "use client"
 
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Loader2 } from "lucide-react"
+import { Loader2, CheckCircle2, AlertCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 const profileSchema = z.object({
-  full_name: z.string().min(2, "Tên phải có ít nhất 2 ký tự"),
-  email: z.string().email().optional(), // Read only usually
+  full_name: z.string().min(2, "Họ tên phải có ít nhất 2 ký tự"),
+  email: z.string().email().optional(),
 })
 
 type ProfileFormValues = z.infer<typeof profileSchema>
 
 export default function ProfileForm({ user }: { user: any }) {
   const [isLoading, setIsLoading] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null)
   const router = useRouter()
-  const supabase = createClient()
 
   const {
     register,
@@ -33,37 +30,36 @@ export default function ProfileForm({ user }: { user: any }) {
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
-      full_name: user.user_metadata.full_name || "",
-      email: user.email,
-    }
+      full_name: user?.full_name || "",
+      email: user?.email || "",
+    },
   })
 
   const onSubmit = async (data: ProfileFormValues) => {
     setIsLoading(true)
-    setMessage(null)
+    setStatus(null)
 
     try {
-      const { error } = await supabase.auth.updateUser({
-        data: { full_name: data.full_name }
+      const response = await fetch("/api/user/profile", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          full_name: data.full_name,
+        }),
       })
 
-      if (error) throw error
+      const res = await response.json()
 
-      // Also update users table if we have a trigger or manually
-      const { error: dbError } = await supabase
-        .from('users')
-        .update({ full_name: data.full_name })
-        .eq('id', user.id)
-
-      if (dbError) {
-         // If user record doesn't exist, we might need to insert it, but usually auth trigger handles it
-         console.error(dbError)
+      if (!response.ok) {
+        throw new Error(res.error || "Không thể cập nhật thông tin")
       }
 
-      setMessage("Cập nhật thành công!")
+      setStatus({ type: "success", message: "Cập nhật thông tin thành công!" })
       router.refresh()
     } catch (error: any) {
-      setMessage(`Lỗi: ${error.message}`)
+      setStatus({ type: "error", message: `Lỗi: ${error.message}` })
     } finally {
       setIsLoading(false)
     }
@@ -79,19 +75,32 @@ export default function ProfileForm({ user }: { user: any }) {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
-            <Input id="email" value={user.email} disabled />
+            <Input id="email" value={user?.email || ""} disabled className="bg-muted" />
             <p className="text-xs text-muted-foreground">Email không thể thay đổi</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="full_name">Họ và tên</Label>
             <Input id="full_name" {...register("full_name")} />
-            {errors.full_name && <p className="text-sm text-red-500">{errors.full_name.message}</p>}
+            {errors.full_name && (
+              <p className="text-sm text-destructive">{errors.full_name.message}</p>
+            )}
           </div>
 
-          {message && (
-             <p className={`text-sm ${message.includes("Lỗi") ? "text-red-500" : "text-green-500"}`}>
-                {message}
-             </p>
+          {status && (
+            <div
+              className={`p-3 rounded-md flex items-center gap-2 text-sm ${
+                status.type === "success"
+                  ? "bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/50 dark:text-green-300"
+                  : "bg-destructive/10 text-destructive border border-destructive/20"
+              }`}
+            >
+              {status.type === "success" ? (
+                <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+              ) : (
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />
+              )}
+              <span>{status.message}</span>
+            </div>
           )}
 
           <Button type="submit" disabled={isLoading}>

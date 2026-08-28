@@ -5,6 +5,7 @@ import { useState, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Upload, X, Loader2, Image as ImageIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { uploadMedia } from "@/app/actions/upload"
 
 export default function MediaUploader({ tripId, onSuccess }: { tripId: string, onSuccess?: () => void }) {
   const [isUploading, setIsUploading] = useState(false)
@@ -42,10 +43,6 @@ export default function MediaUploader({ tripId, onSuccess }: { tripId: string, o
     formData.append("tripId", tripId)
 
     try {
-      // Import dynamically to avoid server-only module errors in client component if strict
-      // Actually standard import works if the action is 'use server'
-      const { uploadMedia } = await import("@/app/actions/upload")
-      
       const result = await uploadMedia(formData)
 
       if (result.error) {

@@ -1,70 +1,59 @@
+# Hướng Dẫn Cài Đặt & Cấu Hình TravelMemories (Neon PostgreSQL)
 
-# Hướng Dẫn Cài Đặt & Sử Dụng Travel Memories
+Dự án sử dụng **Next.js 15 App Router**, **Neon Serverless PostgreSQL (Drizzle ORM)** và **Cloudinary**.
 
-## 1. Cài đặt Môi trường (Environment Variables)
+---
 
-Đảm bảo file `.env.local` đã đầy đủ các thông tin sau:
+## 1. Tạo Database trên Neon
+
+1. Truy cập [Neon Console](https://console.neon.tech/) và đăng nhập/tạo tài khoản.
+2. Tạo project mới (ví dụ: `travel-memories`).
+3. Trong giao diện project, vào tab **SQL Editor**.
+4. Mở file `scripts/setup-neon.sql` trong dự án này, copy toàn bộ nội dung và dán vào Neon SQL Editor rồi nhấn **Run** để khởi tạo các bảng (`users`, `trips`, `itinerary_items`, `expenses`, `media`, `trip_shared_with`).
+5. Quay lại trang **Dashboard** của Neon, copy chuỗi **Connection String** (dạng `postgresql://...`).
+
+---
+
+## 2. Cấu hình biến môi trường
+
+Tạo file `.env.local` ở thư mục gốc của dự án và điền các thông tin:
 
 ```env
-# Supabase (Lấy từ Project Settings -> API)
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-anon-key
+# Neon Connection String
+DATABASE_URL=postgresql://neondb_owner:password@ep-xyz.neon.tech/neondb?sslmode=require
 
-# Cloudinary (Lấy từ Cloudinary Dashboard)
-NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=your-cloud-name
-CLOUDINARY_API_KEY=your-api-key
-CLOUDINARY_API_SECRET=your-api-secret
+# JWT Secret (chuỗi ngẫu nhiên từ 32 ký tự trở lên)
+JWT_SECRET=travel_memories_secret_key_2026_super_secure_random
+
+# Cloudinary (Lấy từ https://cloudinary.com/console)
+NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+
+# (Tùy chọn) Giá vàng SJC
+NEXT_PUBLIC_API_KEY_SJC=your_sjc_api_key
 ```
 
-## 2. Thiết lập Database
+---
 
-Để ứng dụng hoạt động, bạn cần tạo các bảng trong Supabase:
-
-1.  Truy cập **Supabase Dashboard** -> **SQL Editor**.
-2.  Mở file `supabase/schema.sql` trong dự án này.
-3.  Copy toàn bộ nội dung và Paste vào SQL Editor trên Supabase.
-4.  Nhấn **Run** để tạo bảng.
-
-## 3. Khắc phục lỗi: Không nhận được Email Xác nhận
-
-Mặc định, Supabase yêu cầu xác thực email mới cho phép đăng nhập. Trong quá trình phát triển (Localhost), việc gửi email có thể bị chậm hoặc vào Spam.
-
-**Giải pháp nhanh nhất cho Môi trường Dev:**
-
-1.  Truy cập **Supabase Dashboard**.
-2.  Vào mục **Authentication** -> **Providers** -> **Email**.
-3.  **Tắt** tùy chọn **Confirm email** (Enable Email Confirmations -> Off).
-4.  Nhấn **Save**.
-
-Sau khi tắt, bạn có thể đăng ký tài khoản mới và đăng nhập được ngay mà không cần check mail.
-
-*(Lưu ý: Nếu bạn đã đăng ký trước khi tắt, bạn có thể vào mục **Users** trong Dashboard và chọn **Confirm User** thủ công cho tài khoản đó)*.
-
-### Giải pháp thay thế: Tạo tài khoản thủ công (Khuyên dùng nếu gặp lỗi)
-
-Nếu bạn gặp lỗi `over_email_send_rate_limit` hoặc không muốn thao tác đăng ký phức tạp:
-
-1.  Vào **Supabase Dashboard** -> **Authentication** -> **Users**.
-2.  Nhấn **Add User** (góc trên bên phải).
-3.  Nhập Email và Password tùy ý.
-4.  Tích chọn **Auto Confirm User?**.
-5.  Nhấn **Create User**.
-6.  Quay lại trang đăng nhập (`/login`) và sử dụng tài khoản vừa tạo.
-
-## 4. Chạy Ứng Dụng
+## 3. Khởi chạy ứng dụng
 
 ```bash
+# Cài đặt thư viện
+npm install
+
+# Chạy ở môi trường phát triển
 npm run dev
 ```
 
-Truy cập: `http://localhost:3000`
+Mở trình duyệt tại [http://localhost:3000](http://localhost:3000).
 
-- **Landing Page**: Trang chủ giới thiệu.
-- **Dashboard**: `http://localhost:3000/dashboard` (Yêu cầu đăng nhập).
-- **Đăng ký**: `http://localhost:3000/register`.
+---
 
-## 5. Xử lý Lỗi Routing (Nếu gặp)
-
-Nếu bạn gặp lỗi conflict giữa trang chủ và dashboard, hệ thống đã tự động dọn dẹp file thừa. Cấu trúc đúng hiện tại là:
-- `app/page.tsx`: Trang chủ (Landing).
-- `app/(dashboard)/dashboard/page.tsx`: Trang Dashboard chính.
+## 4. Các tính năng chính
+- **Đăng ký / Đăng nhập**: Tự động mã hóa mật khẩu an toàn với bcrypt và lưu session trong HTTP-only JWT Cookie.
+- **Dashboard Quản trị**: Thống kê tổng chuyến đi, chi phí, thư viện ảnh và biểu đồ chi tiêu.
+- **Chuyến đi (Trips)**: Lên lịch trình, quản lý hoạt động theo ngày, chi phí ước tính và thực tế.
+- **Chi tiêu (Expenses)**: Quản lý và phân loại các khoản chi (ăn uống, đi lại, khách sạn...).
+- **Thư viện ảnh/video (Media)**: Tải ảnh/video lên Cloudinary và hiển thị chế độ 3D Dome Gallery.
+- **Hồ sơ & Đổi mật khẩu**: Cập nhật thông tin tài khoản trực tiếp trong trang Cài đặt.

@@ -1,77 +1,111 @@
-
-import { createClient } from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server"
+import { getCurrentUser } from "@/lib/auth/session"
+import { db } from "@/lib/db"
+import { expenses, trips, itineraryItems } from "@/lib/db/schema"
+import { eq, and, desc, sql } from "drizzle-orm"
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const supabase = await createClient()
-  
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
+  const user = await getCurrentUser()
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
-  const { id } = await params // trip_id
+  const { id } = await params
 
-  const { data, error } = await supabase
-    .from("expenses")
-    .select("*, itinerary_items(location_name)")
-    .eq("trip_id", id)
-    .order("date", { ascending: false })
+  try {
+    const [trip] = await db
+      .select({ id: trips.id })
+      .from(trips)
+      .where(and(eq(trips.id, id), eq(trips.user_id, user.id)))
+      .limit(1)
 
-  if (error) {
+    if (!trip) {
+      return NextResponse.json({ error: "Trip not found" }, { status: 404 })
+    }
+
+    const tripExpenses = await db
+      .select({
+        id: expenses.id,
+        trip_id: expenses.trip_id,
+        itinerary_item_id: expenses.itinerary_item_id,
+        category: expenses.category,
+        amount: expenses.amount,
+        currency: expenses.currency,
+        description: expenses.description,
+        date: expenses.date,
+        paid_by: expenses.paid_by,
+        receipt_image_url: expenses.receipt_image_url,
+        created_at: expenses.created_at,
+        location_name: itineraryItems.location_name,
+      })
+      .from(expenses)
+      .leftJoin(itineraryItems, eq(expenses.itinerary_item_id, itineraryItems.id))
+      .where(eq(expenses.trip_id, id))
+      .orderBy(desc(expenses.date))
+
+    return NextResponse.json(tripExpenses)
+  } catch (error: any) {
+    console.error("GET /api/trips/[id]/expenses error:", error)
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
-
-  return NextResponse.json(data)
 }
 
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const supabase = await createClient()
-  
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
+  const user = await getCurrentUser()
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
-  const { id } = await params // trip_id
+  const { id } = await params
 
   try {
+    const [trip] = await db
+      .select({ id: trips.id })
+      .from(trips)
+      .where(and(eq(trips.id, id), eq(trips.user_id, user.id)))
+      .limit(1)
+
+    if (!trip) {
+      return NextResponse.json({ error: "Trip not found" }, { status: 404 })
+    }
+
     const json = await request.json()
-    
-    const payload = {
-      ...json,
-      trip_id: id,
-    }
 
-    const { data, error } = await supabase
-      .from("expenses")
-      .insert(payload)
-      .select()
-      .single()
+    const [newExpense] = await db
+      .insert(expenses)
+      .values({
+        trip_id: id,
+        itinerary_item_id: json.itinerary_item_id || null,
+        category: json.category,
+        amount: json.amount ? json.amount.toString() : "0",
+        currency: json.currency || "VND",
+        description: json.description || null,
+        date: json.date,
+        paid_by: json.paid_by || "Cùng trả",
+        receipt_image_url: json.receipt_image_url || null,
+      })
+      .returning()
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
-    }
+    // Update actual_cost in trips table
+    const [costResult] = await db
+      .select({ total: sql<string>`COALESCE(SUM(${expenses.amount}), 0)` })
+      .from(expenses)
+      .where(eq(expenses.trip_id, id))
 
-    // Update trip actual_cost (Optional: could be a trigger or computed)
-    // For now simple trigger is better, but let's do it in app if needed
-    // Or just re-calculate on fetch.
-    // Let's assume database trigger handles trip totals or we calculate on read.
+    await db
+      .update(trips)
+      .set({ actual_cost: costResult.total, updated_at: new Date() })
+      .where(eq(trips.id, id))
 
-    return NextResponse.json(data)
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return NextResponse.json(newExpense)
+  } catch (error: any) {
+    console.error("POST /api/trips/[id]/expenses error:", error)
+    return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }

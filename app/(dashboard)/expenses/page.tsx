@@ -1,49 +1,55 @@
-import { createClient } from "@/lib/supabase/server"
+import { getCurrentUser } from "@/lib/auth/session"
 import { redirect } from "next/navigation"
+import { db } from "@/lib/db"
+import { expenses, trips } from "@/lib/db/schema"
+import { eq, desc } from "drizzle-orm"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { DollarSign, TrendingUp, Calendar, MapPin } from "lucide-react"
+import { DollarSign, TrendingUp, MapPin } from "lucide-react"
 import Link from "next/link"
 
 export default async function ExpensesPage() {
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
+  const user = await getCurrentUser()
   if (!user) {
     redirect("/login")
   }
 
-  // Fetch all expenses across all trips
-  const { data: expenses } = await supabase
-    .from("expenses")
-    .select(`
-      *,
-      trips (
-        id,
-        title,
-        destination
-      )
-    `)
-    .order("date", { ascending: false })
+  // Fetch all expenses across user's trips
+  const allExpenses = await db
+    .select({
+      id: expenses.id,
+      trip_id: expenses.trip_id,
+      category: expenses.category,
+      amount: expenses.amount,
+      currency: expenses.currency,
+      description: expenses.description,
+      date: expenses.date,
+      paid_by: expenses.paid_by,
+      receipt_image_url: expenses.receipt_image_url,
+      created_at: expenses.created_at,
+      trip_title: trips.title,
+      trip_destination: trips.destination,
+    })
+    .from(expenses)
+    .innerJoin(trips, eq(expenses.trip_id, trips.id))
+    .where(eq(trips.user_id, user.id))
+    .orderBy(desc(expenses.date))
 
   // Calculate total
-  const total = expenses?.reduce((sum, exp) => sum + exp.amount, 0) || 0
+  const total = allExpenses.reduce((sum, exp) => sum + Number(exp.amount || 0), 0)
 
   // Group by category
   const byCategory: Record<string, number> = {}
-  expenses?.forEach((exp: any) => {
-    byCategory[exp.category] = (byCategory[exp.category] || 0) + exp.amount
+  allExpenses.forEach((exp) => {
+    byCategory[exp.category] = (byCategory[exp.category] || 0) + Number(exp.amount || 0)
   })
 
   const categoryLabels: Record<string, string> = {
-    accommodation: '🏨 Khách sạn',
-    food: '🍜 Ăn uống',
-    transport: '🚗 Di chuyển',
-    activities: '🎯 Hoạt động',
-    shopping: '🛍️ Mua sắm',
-    other: '⭐ Khác'
+    accommodation: "🏨 Khách sạn",
+    food: "🍜 Ăn uống",
+    transport: "🚗 Di chuyển",
+    activities: "🎯 Hoạt động",
+    shopping: "🛍️ Mua sắm",
+    other: "⭐ Khác",
   }
 
   return (
@@ -51,7 +57,7 @@ export default async function ExpensesPage() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Chi tiêu</h1>
         <p className="text-muted-foreground">
-          Tổng hợp chi tiêu từ tất cả các chuyến đi
+          Tổng hợp chi tiêu từ tất cả các chuyến đi của bạn
         </p>
       </div>
 
@@ -63,7 +69,11 @@ export default async function ExpensesPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(total)}
+              {new Intl.NumberFormat("vi-VN", {
+                style: "currency",
+                currency: "VND",
+                maximumFractionDigits: 0,
+              }).format(total)}
             </div>
           </CardContent>
         </Card>
@@ -74,7 +84,7 @@ export default async function ExpensesPage() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{expenses?.length || 0}</div>
+            <div className="text-2xl font-bold">{allExpenses.length}</div>
           </CardContent>
         </Card>
       </div>
@@ -89,13 +99,17 @@ export default async function ExpensesPage() {
               <div key={category} className="flex items-center justify-between">
                 <span className="text-sm">{categoryLabels[category] || category}</span>
                 <span className="text-sm font-medium">
-                  {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(amount)}
+                  {new Intl.NumberFormat("vi-VN", {
+                    style: "currency",
+                    currency: "VND",
+                    maximumFractionDigits: 0,
+                  }).format(amount)}
                 </span>
               </div>
             ))}
             {Object.keys(byCategory).length === 0 && (
               <p className="text-sm text-muted-foreground text-center py-4">
-                Chưa có dữ liệu
+                Chưa có dữ liệu chi tiêu
               </p>
             )}
           </CardContent>
@@ -106,27 +120,29 @@ export default async function ExpensesPage() {
             <CardTitle>Giao dịch gần đây</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {expenses && expenses.length > 0 ? (
-              expenses.slice(0, 10).map((expense: any) => (
-                <Link 
+            {allExpenses.length > 0 ? (
+              allExpenses.slice(0, 10).map((expense) => (
+                <Link
                   key={expense.id}
                   href={`/trips/${expense.trip_id}/expenses`}
                   className="flex items-start justify-between hover:bg-accent p-2 rounded-md transition-colors"
                 >
                   <div className="flex-1">
-                    <p className="text-sm font-medium">{expense.description}</p>
-                    {expense.trips && (
-                      <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                        <MapPin className="h-3 w-3" />
-                        <span>{expense.trips.title}</span>
-                      </div>
-                    )}
+                    <p className="text-sm font-medium">{expense.description || "Chi tiêu"}</p>
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                      <MapPin className="h-3 w-3" />
+                      <span>{expense.trip_title}</span>
+                    </div>
                     <p className="text-xs text-muted-foreground">
-                      {new Date(expense.date).toLocaleDateString('vi-VN')}
+                      {new Date(expense.date).toLocaleDateString("vi-VN")}
                     </p>
                   </div>
                   <span className="text-sm font-medium">
-                    {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(expense.amount)}
+                    {new Intl.NumberFormat("vi-VN", {
+                      style: "currency",
+                      currency: "VND",
+                      maximumFractionDigits: 0,
+                    }).format(Number(expense.amount || 0))}
                   </span>
                 </Link>
               ))

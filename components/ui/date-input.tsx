@@ -1,82 +1,25 @@
 "use client"
 
-import { Input } from "@/components/ui/input"
-import { forwardRef, useState, useEffect } from "react"
+import { forwardRef } from "react"
+import { cn } from "@/lib/utils"
 
-interface DateInputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
+export interface DateInputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
 
 /**
- * Custom date input that displays dd/mm/yyyy format
- * Internally stores as yyyy-mm-dd for compatibility
+ * Standard date picker input with native browser calendar picker
+ * Uses ISO YYYY-MM-DD format for reliable form validation and database storage
  */
 const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
-  ({ value, onChange, onBlur, ...props }, ref) => {
-    // Convert yyyy-mm-dd to dd/mm/yyyy for display
-    const formatToDisplay = (isoDate: string) => {
-      if (!isoDate) return ''
-      const [year, month, day] = isoDate.split('-')
-      if (!year || !month || !day) return isoDate
-      return `${day}/${month}/${year}`
-    }
-
-    // Convert dd/mm/yyyy to yyyy-mm-dd for storage
-    const formatToISO = (displayDate: string) => {
-      if (!displayDate) return ''
-      const parts = displayDate.split('/')
-      if (parts.length !== 3) return displayDate
-      const [day, month, year] = parts
-      if (!day || !month || !year) return displayDate
-      return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
-    }
-
-    const [displayValue, setDisplayValue] = useState(() => 
-      value ? formatToDisplay(String(value)) : ''
-    )
-
-    // Update display when external value changes
-    useEffect(() => {
-      if (value) {
-        setDisplayValue(formatToDisplay(String(value)))
-      }
-    }, [value])
-
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const input = e.target.value
-      setDisplayValue(input)
-
-      // Try to parse and convert to ISO format for the form
-      const isoDate = formatToISO(input)
-      if (onChange) {
-        // Create a synthetic event with the ISO date
-        const syntheticEvent = {
-          ...e,
-          target: { ...e.target, value: isoDate }
-        }
-        onChange(syntheticEvent as any)
-      }
-    }
-
-    const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
-      // Validate and reformat on blur
-      const isoDate = formatToISO(displayValue)
-      if (isoDate && isoDate.match(/^\d{4}-\d{2}-\d{2}$/)) {
-        setDisplayValue(formatToDisplay(isoDate))
-      }
-      if (onBlur) {
-        onBlur(e)
-      }
-    }
-
+  ({ className, ...props }, ref) => {
     return (
-      <Input
-        {...props}
+      <input
+        type="date"
+        className={cn(
+          "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer [color-scheme:light] dark:[color-scheme:dark]",
+          className
+        )}
         ref={ref}
-        type="text"
-        value={displayValue}
-        onChange={handleChange}
-        onBlur={handleBlur}
-        placeholder="dd/mm/yyyy"
-        maxLength={10}
+        {...props}
       />
     )
   }
