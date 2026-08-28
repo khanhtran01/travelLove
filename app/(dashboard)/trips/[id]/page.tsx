@@ -1,8 +1,9 @@
 import { getCurrentUser } from "@/lib/auth/session"
 import { redirect, notFound } from "next/navigation"
 import { db } from "@/lib/db"
-import { trips, itineraryItems, expenses, media } from "@/lib/db/schema"
-import { eq, and, sql } from "drizzle-orm"
+import { itineraryItems, expenses, media } from "@/lib/db/schema"
+import { eq, sql } from "drizzle-orm"
+import { getTripWithUserRole } from "@/lib/auth/trip-access"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 export default async function TripOverviewPage({
@@ -17,13 +18,9 @@ export default async function TripOverviewPage({
 
   const { id } = await params
 
-  const [trip] = await db
-    .select()
-    .from(trips)
-    .where(and(eq(trips.id, id), eq(trips.user_id, user.id)))
-    .limit(1)
+  const { hasAccess, trip } = await getTripWithUserRole(id, user.id)
 
-  if (!trip) {
+  if (!hasAccess || !trip) {
     notFound()
   }
 

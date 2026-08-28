@@ -10,6 +10,7 @@ import { format } from "date-fns"
 import { vi } from "date-fns/locale"
 import { cn } from "@/lib/utils"
 import { TripEditDialog } from "./TripEditDialog"
+import { TripShareDialog } from "./TripShareDialog"
 
 interface Trip {
   id: string
@@ -91,10 +92,7 @@ export default function TripHeader({ trip }: { trip: Trip }) {
                      </div>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline" size="sm">
-                        <Share className="mr-2 h-4 w-4" />
-                        Chia sẻ
-                    </Button>
+                    <TripShareDialog tripId={trip.id} tripTitle={trip.title} />
                     <TripEditDialog 
                         trip={trip} 
                         trigger={

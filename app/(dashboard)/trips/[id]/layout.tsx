@@ -1,8 +1,6 @@
 import { getCurrentUser } from "@/lib/auth/session"
 import { redirect, notFound } from "next/navigation"
-import { db } from "@/lib/db"
-import { trips } from "@/lib/db/schema"
-import { eq, and } from "drizzle-orm"
+import { getTripWithUserRole } from "@/lib/auth/trip-access"
 import TripHeader from "@/components/trip/TripHeader"
 
 export default async function TripLayout({
@@ -19,13 +17,9 @@ export default async function TripLayout({
 
   const { id } = await params
 
-  const [trip] = await db
-    .select()
-    .from(trips)
-    .where(and(eq(trips.id, id), eq(trips.user_id, user.id)))
-    .limit(1)
+  const { hasAccess, trip } = await getTripWithUserRole(id, user.id)
 
-  if (!trip) {
+  if (!hasAccess || !trip) {
     notFound()
   }
 

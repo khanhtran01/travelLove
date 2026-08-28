@@ -1,4 +1,4 @@
--- Neon PostgreSQL Schema Setup for TravelMemories
+-- Neon PostgreSQL Schema Setup & Migration for TravelMemories
 
 -- Enable pgcrypto / uuid extensions
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
@@ -14,6 +14,13 @@ CREATE TABLE IF NOT EXISTS public.users (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
+
+-- Ensure columns exist if table was previously created from Supabase dump
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS password_hash TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS full_name TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
 
 -- Table: trips
 CREATE TABLE IF NOT EXISTS public.trips (

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth/session"
 import { db } from "@/lib/db"
 import { trips } from "@/lib/db/schema"
-import { eq, and, sql } from "drizzle-orm"
+import { eq } from "drizzle-orm"
+import { getTripWithUserRole } from "@/lib/auth/trip-access"
 
 export async function GET(
   request: NextRequest,
@@ -16,14 +17,10 @@ export async function GET(
   const { id } = await params
 
   try {
-    const [trip] = await db
-      .select()
-      .from(trips)
-      .where(and(eq(trips.id, id), eq(trips.user_id, user.id)))
-      .limit(1)
+    const { hasAccess, trip } = await getTripWithUserRole(id, user.id)
 
-    if (!trip) {
-      return NextResponse.json({ error: "Trip not found" }, { status: 404 })
+    if (!hasAccess || !trip) {
+      return NextResponse.json({ error: "Trip not found or unauthorized" }, { status: 404 })
     }
 
     return NextResponse.json(trip)
@@ -46,6 +43,16 @@ export async function PUT(
   const json = await request.json()
 
   try {
+    const { hasAccess, canEdit } = await getTripWithUserRole(id, user.id)
+
+    if (!hasAccess) {
+      return NextResponse.json({ error: "Trip not found" }, { status: 404 })
+    }
+
+    if (!canEdit) {
+      return NextResponse.json({ error: "Bạn chỉ có quyền xem chuyến đi này" }, { status: 403 })
+    }
+
     const updateData: any = {
       updated_at: new Date(),
     }
@@ -62,12 +69,8 @@ export async function PUT(
     const [updatedTrip] = await db
       .update(trips)
       .set(updateData)
-      .where(and(eq(trips.id, id), eq(trips.user_id, user.id)))
+      .where(eq(trips.id, id))
       .returning()
-
-    if (!updatedTrip) {
-      return NextResponse.json({ error: "Trip not found or unauthorized" }, { status: 404 })
-    }
 
     return NextResponse.json(updatedTrip)
   } catch (error: any) {
@@ -88,14 +91,16 @@ export async function DELETE(
   const { id } = await params
 
   try {
-    const [deleted] = await db
-      .delete(trips)
-      .where(and(eq(trips.id, id), eq(trips.user_id, user.id)))
-      .returning()
+    const { isOwner } = await getTripWithUserRole(id, user.id)
 
-    if (!deleted) {
-      return NextResponse.json({ error: "Trip not found or unauthorized" }, { status: 404 })
+    if (!isOwner) {
+      return NextResponse.json(
+        { error: "Chỉ chủ sở hữu mới có quyền xóa chuyến đi này" },
+        { status: 403 }
+      )
     }
+
+    await db.delete(trips).where(eq(trips.id, id))
 
     return NextResponse.json({ success: true })
   } catch (error: any) {

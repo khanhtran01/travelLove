@@ -1,8 +1,9 @@
 import { getCurrentUser } from "@/lib/auth/session"
 import { redirect, notFound } from "next/navigation"
 import { db } from "@/lib/db"
-import { expenses, trips } from "@/lib/db/schema"
-import { eq, and, desc } from "drizzle-orm"
+import { expenses } from "@/lib/db/schema"
+import { eq, desc } from "drizzle-orm"
+import { getTripWithUserRole } from "@/lib/auth/trip-access"
 import ExpenseList from "@/components/expense/ExpenseList"
 import CategoryPieChart from "@/components/expense/CategoryPieChart"
 
@@ -18,14 +19,10 @@ export default async function ExpensesPage({
 
   const { id } = await params
 
-  // Verify trip belongs to user
-  const [trip] = await db
-    .select({ id: trips.id })
-    .from(trips)
-    .where(and(eq(trips.id, id), eq(trips.user_id, user.id)))
-    .limit(1)
+  // Verify trip access (owner or shared member)
+  const { hasAccess, trip } = await getTripWithUserRole(id, user.id)
 
-  if (!trip) {
+  if (!hasAccess || !trip) {
     notFound()
   }
 

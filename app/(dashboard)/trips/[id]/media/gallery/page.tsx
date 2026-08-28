@@ -1,8 +1,9 @@
 import { getCurrentUser } from "@/lib/auth/session"
-import { redirect, notFound } from "next/navigation"
+import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
-import { media, trips } from "@/lib/db/schema"
-import { eq, and, desc } from "drizzle-orm"
+import { media } from "@/lib/db/schema"
+import { eq, desc } from "drizzle-orm"
+import { getTripWithUserRole } from "@/lib/auth/trip-access"
 import DomeGallery from "@/components/media/DomeGallery"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
@@ -22,14 +23,10 @@ export default async function TripDomeGalleryPage({ params }: PageProps) {
 
   const { id } = await params
 
-  // Verify trip details and user access
-  const [trip] = await db
-    .select()
-    .from(trips)
-    .where(and(eq(trips.id, id), eq(trips.user_id, user.id)))
-    .limit(1)
+  // Verify trip access
+  const { hasAccess, trip } = await getTripWithUserRole(id, user.id)
 
-  if (!trip) {
+  if (!hasAccess || !trip) {
     redirect("/dashboard")
   }
 
